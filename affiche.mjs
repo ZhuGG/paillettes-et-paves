@@ -6,6 +6,8 @@ const headlines = [
   'DANS LA RUE', 'TOUS EN SCÈNE', 'ON DÉBORDE', 'DU PANACHE !', 'ON REMET ÇA'
 ];
 
+const mirror = p => (p.poster+1)%6===0;
+
 function nextPoster(number, previous, random) {
   const pattern = [];
   const count = Math.min(6, 3 + Math.floor(number / 4));
@@ -21,7 +23,7 @@ function nextPoster(number, previous, random) {
   return pattern;
 }
 
-export function create({ duo, sprites, sound, random = Math.random }) {
+export function create({ duo, sprites, prints=[], sound, random = Math.random }) {
   const roll = [nextPoster(0, null, random)];
   const players = Array.from({ length: duo ? 2 : 1 }, () => ({
     held: [false, false, false], poster: 0, index: 0, combo: 1, clean: true,
@@ -80,7 +82,7 @@ export function create({ duo, sprites, sound, random = Math.random }) {
     },
     draw(ctx, w, h, player = 0) {
       const p = players[player];
-      drawPoster(ctx, w, h, p, player, roll[p.poster], sprites);
+      drawPoster(ctx, w, h, p, player, roll[p.poster], sprites, prints[p.poster % prints.length]);
     }
   };
   return game;
@@ -128,7 +130,7 @@ function stencil(c, pattern, p, h) {
   const mid = h - size * 0.83;
   for (let i = 0; i < pattern.length; i++) {
     const active = i === p.index, printed = i < p.index;
-    const x = 440 + (i - (pattern.length - 1) / 2) * size * 1.035;
+    const x = 440 + (mirror(p)?-1:1) * (i - (pattern.length - 1) / 2) * size * 1.035;
     c.save();
     c.translate(x, mid);
     if (printed) {
@@ -164,7 +166,7 @@ function stencil(c, pattern, p, h) {
   return mid - size * 0.5;
 }
 
-function drawPoster(c, w, h, p, id, pattern, sprites) {
+function drawPoster(c, w, h, p, id, pattern, sprites, print) {
   const accent = id ? blue : pink;
   const gold = (p.poster + 1) % 5 === 0;
   const height = Math.min(930, 870 * h / w);
@@ -206,12 +208,17 @@ function drawPoster(c, w, h, p, id, pattern, sprites) {
   c.fillStyle = accent;
   const fontSize = Math.min(space * 0.69, 193);
   c.fillRect(-width * 0.48, fontSize * 0.17, width * 0.96, fontSize * 0.22);
-  label(c, headlines[p.poster % headlines.length], 0, 0, fontSize, width * 0.96, ink);
+  label(c, mirror(p)?'← MIROIR':headlines[p.poster % headlines.length], 0, 0, fontSize, width * 0.96, ink);
   c.restore();
 
   const mascotX = 855 - radius;
   burst(c, mascotX, center, radius, 14, 0.8, gold ? paper : yellow);
-  if (sprites) {
+  if (print?.naturalWidth && !p.error) {
+    c.save();
+    c.beginPath();c.arc(mascotX,center,radius*.78,0,Math.PI*2);c.clip();
+    c.drawImage(print,mascotX-radius*.78,center-radius*.78,radius*1.56,radius*1.56);
+    c.restore();
+  } else if (sprites) {
     const pose = p.error ? 1 : p.change > 0.24 ? 3 : p.beat ? 2 : 0;
     c.imageSmoothingEnabled = false;
     c.drawImage(sprites, pose * 128, id * 128, 128, 128,

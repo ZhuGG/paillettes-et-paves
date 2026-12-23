@@ -19,3 +19,9 @@ test('Rideau à 45 secondes, pas de points pour des notes ratées',()=>{
   assert.equal(game.remaining,0);
   assert.equal(game.scores[0],0);
 });
+
+test('Une note dorée bien placée compte double',()=>{
+  const game=create({duo:false});
+  for(let i=1;i<=600;i++) game.step(1/120,[[false,false,i===600]]);
+  assert.equal(game.scores[0],200);
+});

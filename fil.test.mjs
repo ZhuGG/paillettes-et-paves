@@ -28,3 +28,14 @@ test('À gestes identiques le duel reste équitable et se termine à 45 secondes
   assert.ok(race.scores[0]>=20);
   assert.equal(race.remaining,0);
 });
+
+test('Une parade après trois étoiles protège un seul choc et conserve le combo',()=>{
+  const sounds=[];
+  const game=run(false,t=>[[
+    (t>3.18&&t<3.72)||(t>8.38&&t<8.93), false,
+    (t>=1.2&&t<=1.35)||(t>4.9&&t<5.2)
+  ]],10.4,s=>sounds.push(s));
+  assert.deepEqual(sounds.filter(s=>s==='hit'||s==='bad'),['hit','bad']);
+  // 20 + 30 + 20 puis le linge de la quatrième réussite vaut 30 × 2.
+  assert.equal(game.scores[0],130);
+});

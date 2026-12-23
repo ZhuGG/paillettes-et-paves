@@ -8,22 +8,17 @@ const phrases = [
   '2-2-0-1---1-2---', '0-1-0-2-1-2-1-0-', '1--20-1---2-2-0-',
   '2-1-0-1-2--10---', '0-1-2-0-1-2-2---'
 ];
-const notes = phrases.join('').split('').flatMap((ch,index) => ch==='-'?[]:[{ lane:+ch, t:2+index*.25 }]);
+const notes = phrases.join('').split('').flatMap((ch,index) => ch==='-'?[]:[{ lane:+ch, t:2+index*.25, gold:index%16===12 }]);
 const windowSec = .165;
 function player() {return {index:0,combo:0,held:[false,false,false],tag:'',effect:0,lane:1};}
 export function create({duo, sprites, sound=()=>{}}) {
   const people=duo?[player(),player()]:[player()];
-  let time=0, pulse=-1;
+  let time=0;
   const game={
     scores:[0,0], remaining:45, done:false,
     step(dt,inputs) {
       if(game.done) return;
       time+=dt;
-      const beat=Math.floor((time+.0001)*4);
-      if(beat!==pulse){
-        pulse=beat;
-        sound(beat%4===0?'kick':beat%2===0?'clap':'hat');
-      }
       people.forEach((p,i)=>{
         p.effect=Math.max(0,p.effect-dt);
         const miss = () => {
@@ -45,8 +40,8 @@ export function create({duo, sprites, sound=()=>{}}) {
         if(pressed!==note.lane) { miss(); return; }
         const perfect=Math.abs(note.t-time)<.073;
         p.combo++;
-        p.effect=.28; p.lane=pressed; p.tag=perfect?'PILE !':'OUI !';
-        game.scores[i]+=(perfect?100:60)*Math.min(4,1+Math.floor(p.combo/8));
+        p.effect=.28; p.lane=pressed; p.tag=note.gold?'×2 !':perfect?'PILE !':'OUI !';
+        game.scores[i]+=(perfect?100:60)*(note.gold?2:1)*Math.min(4,1+Math.floor(p.combo/8));
         sound(words[pressed].toLowerCase());
       });
       game.remaining=Math.max(0,45-time);
@@ -105,9 +100,17 @@ function draw(c,w,h,p,id,sprites,time){
     if(y<-.2*u) break;
     c.save();
     c.translate((n.lane+.5)*w/3,y);c.rotate(j%2?.035:-.035);
+    if(n.gold){
+      c.fillStyle=colors[2];
+      c.fillRect(-u*.415,-u*.18,u*.83,u*.38);
+    }
     c.fillStyle=ink;c.fillRect(-u*.38,-u*.145,u*.76,u*.315);
     c.fillStyle=colors[n.lane];c.fillRect(-u*.36,-u*.126,u*.72,u*.252);
     c.fillStyle=ink;c.font=u*.18+'px Anton';c.fillText(words[n.lane],0,1);
+    if(n.gold){
+      c.fillStyle=colors[2]; c.fillRect(u*.215,-u*.25,u*.20,u*.17);
+      c.fillStyle=ink;c.font=u*.125+'px Anton';c.fillText('×2',u*.315,-u*.16);
+    }
     c.restore();
   }
   c.font=u*.135+'px Anton';

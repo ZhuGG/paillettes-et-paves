@@ -26,7 +26,7 @@ function runner() {
   return {
     height: 0, speed: 0, jumps: 0, duck: false, duckTime: 0, jumpBuffer: 0,
     upHeld: false, downHeld: false, chain: 0, landed: 0, hitAt: -1,
-    next: 0, stars: new Set(), hits: new Set(), effects: []
+    next: 0, streak: 0, shield: false, stars: new Set(), hits: new Set(), effects: []
   };
 }
 
@@ -83,11 +83,18 @@ export function create({duo, sprites, sound = () => {}, random = Math.random}) {
         const low = obstacle.type === 'wash';
         const collided = low ? !p.duck : p.height < 43;
         if (t <= hitWindow && collided && !p.hits.has(obstacle)) {
-          p.hitAt = clock;
-          p.chain = 0;
+          // Only the first contact counts, even when ducking late under a long shirt.
           p.hits.add(obstacle);
-          p.effects.push({age: 0, at: p.height + 38, color: PINK, text: 'AÏE !'});
-          sound('bad');
+          if (p.shield) {
+            p.shield = false;
+            p.effects.push({age: 0, at: p.height + 45, color: YELLOW, text: 'PARÉ !'});
+            sound('hit');
+          } else {
+            p.hitAt = clock;
+            p.chain = 0;
+            p.effects.push({age: 0, at: p.height + 38, color: PINK, text: 'AÏE !'});
+            sound('bad');
+          }
         }
         const center = p.height + (p.duck ? 17 : 38);
         if (!p.hits.has(obstacle) && !p.stars.has(obstacle)
@@ -98,6 +105,15 @@ export function create({duo, sprites, sound = () => {}, random = Math.random}) {
         }
         if (t <= hitWindow) return;
         p.next++;
+        const earnedStar = !p.hits.has(obstacle) && p.stars.has(obstacle);
+        if (!p.shield) {
+          p.streak = earnedStar ? p.streak + 1 : 0;
+          if (p.streak === 3) {
+            p.shield = true;
+            p.streak = 0;
+            p.effects.push({age: 0, at: p.height > 55 ? 44 : 112, color: YELLOW, text: 'PARADE !'});
+          }
+        }
         if (p.hits.has(obstacle)) return;
         p.chain++;
         // A late slide is worth more than holding the button all game.
@@ -121,8 +137,8 @@ export function create({duo, sprites, sound = () => {}, random = Math.random}) {
       ctx.lineJoin = 'round';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      skyline(ctx, w, travel);
-      rooftops(ctx, w, travel, clock, p.chain);
+      skyline(ctx, w, travel, clock);
+      rooftops(ctx, w, travel, clock, p);
       for (let i = Math.max(0, p.next - 1); i < path.length; i++) {
         const obs = path[i];
         const pos = x + distance(obs.time) - travel;
@@ -165,49 +181,136 @@ function polygon(c, fill, points, outline = 0) {
   }
 }
 
-function skyline(c, w, travel) {
-  rect(c, '#add8ff', 0, 0, w, H);
-  c.fillStyle = '#ffdc65';
+function mix(a, b, t) {
+  const values = [16,8,0].map(shift => {
+    const from = (a >> shift) & 255;
+    return Math.round(from + t * (((b >> shift) & 255) - from));
+  });
+  return 'rgb(' + values.join(',') + ')';
+}
+
+// Sky, horizon, hills, roof tiles, façades, windows from matinee to encore.
+const palettes = [
+  [0x73c6ff,0xffefd0,0x948dbb,0xbc6580,0xffc1ab,0xffcda2,0xae768e],
+  [0xff8681,0xffdb72,0xaa607e,0x932755,0xf89062,0xffad6b,0x98445d],
+  [0x613686,0xff91a3,0x633668,0x341e49,0x984971,0xb85e76,0x412c59],
+  [0x141547,0x436fc0,0x2d305a,0x141531,0x624777,0x534273,0x2a2349]
+];
+
+function skyline(c, w, travel, clock) {
+  const scene = Math.min(3, Math.floor(clock / 11));
+  const blend = Math.min(3, Math.max(0, (clock-6)/11));
+  const palette = palettes[Math.floor(blend)];
+  const [sky,haze,mauve,tiles,brick,stone,glass] = palette.map((value,i) =>
+    mix(value, palettes[Math.ceil(blend)][i], blend % 1));
+  const air = c.createLinearGradient(0,0,0,208);
+  air.addColorStop(0,sky);
+  air.addColorStop(1,haze);
+  rect(c, air, 0, 0, w, H);
+
+  c.save();
+  // Sun sinks behind the hills. The moon rises on the other side.
+  const night = Math.min(1, Math.max(0, (clock - 18)/12));
+  c.globalAlpha = Math.max(0, 1-night*2);
+  c.fillStyle = '#ffdb69';
   c.beginPath();
-  c.arc(w * .72, 81, 56, 0, Math.PI * 2);
+  c.arc(w*.72, 58+clock*5, 58, 0, Math.PI*2);
   c.fill();
-  // Torn strips of clouds and distant hills, separately scrolling.
-  for (let x = -(travel * .04 % 470); x < w; x += 470) {
-    polygon(c, PAPER, [x, 58, x+58, 51, x+69, 40, x+121, 37, x+143, 50, x+207, 53]);
-    polygon(c, PAPER, [x+243, 107, x+290, 98, x+329, 99, x+357, 84, x+399, 85, x+419, 97, x+457, 99]);
+  c.globalAlpha = Math.max(0, night*2-1);
+  c.fillStyle = PAPER;
+  c.beginPath();
+  c.arc(w*.29, 173-114*night, 32, 0, Math.PI*2);
+  c.fill();
+  for (let i=0; i<40; i++) {
+    const s = 2+Math.sin(clock*4+i);
+    rect(c, PAPER, (w+71*i-travel*.016)%w, 8+(i*193)%124, s, s);
   }
-  const mauve = '#998dbe';
+  c.globalAlpha = .8-night*.65;
+  for (let x = -(travel * .04 % 470); x < w; x += 470) {
+    polygon(c, PAPER, [x,58, x+58,51, x+69,40, x+121,37, x+143,50, x+207,53]);
+    polygon(c, PAPER, [x+243,107, x+290,98, x+329,99, x+357,84, x+399,85, x+419,97, x+457,99]);
+  }
+  c.restore();
+
   for (let x = -(travel * .057 % 680); x < w; x += 680) {
     c.save();
     c.translate(x, 0);
-    polygon(c, mauve, [0, 211, 96, 182, 152, 145, 245, 139, 344, 172, 419, 211, 530, 190, 680, 211, 680, H, 0, H]);
-    // Fourvière and the metallic tower.
-    rect(c, mauve, 164, 119, 65, 34);
-    for (const base of [161, 181, 207, 224]) {
-      rect(c, mauve, base, 104, 10, 46);
-      polygon(c, mauve, [base-2, 106, base+5, 85, base+12, 106]);
-      rect(c, '#add8ff', base+3, 110, 3, 6);
+    polygon(c, mauve, [0,211, 96,182, 152,145, 245,139, 344,172, 419,211, 530,190, 680,211, 680,H, 0,H]);
+    for (let i=0; i<12; i++) {
+      const base = 125 + i*16;
+      rect(c, mauve, base, 130 + Math.cos(i*3)*11, 16, 62);
     }
-    polygon(c, mauve, [258, 153, 270, 105, 274, 66, 278, 105, 291, 156, 281, 156, 274, 125, 267, 156]);
-    rect(c, mauve, 264, 112, 21, 4);
-    rect(c, mauve, 269, 81, 10, 4);
-    // Le Crayon
-    polygon(c, mauve, [532, 201, 532, 109, 551, 79, 570, 109, 570, 201]);
-    for (let y = 110; y < 193; y += 6) rect(c, '#add8ff', 533, y, 35, 1.5);
     c.restore();
   }
+
+  // Landmarks are tied to the chapter, not to the size of the viewport.
+  c.save();
+  c.translate(w*(.92 - .43*(clock-scene*11)/11), 0);
+  if (scene === 0) {
+    polygon(c, mauve, [-20,201, -20,84, 0,51, 20,84, 20,201]);
+    for (let y=84;y<193;y+=6) rect(c, haze, -19, y, 38, 1.5);
+    rect(c, mauve, -63, 117, 41, 104);
+    polygon(c, mauve, [38,198, 38,114, 76,100, 79,198]);
+  } else if (scene === 1) {
+    // Cour des Voraces, zigzag stairs in a courtyard.
+    rect(c, mauve, -82, 88, 161, 133);
+    rect(c, haze, -37, 91, 75, 110);
+    for (let i=0;i<5;i++) {
+      const y = 93+i*24;
+      const d = (i%2 ? -1 : 1)*38;
+      polygon(c, mauve, [-d,y, d,y+24, d,y+30, -d,y+6]);
+      for(const x of [-72,-53,47,63]) rect(c, haze, x, y, 9, 14);
+    }
+  } else if (scene === 2) {
+    // Saint-Jean and its rose window, seen from the Saône.
+    rect(c,mauve,-46,117,92,102);
+    for(const x of [-47,27]) {
+      rect(c,mauve,x,83,20,54);
+      for (const offset of [4,11]) rect(c, haze,x+offset,91,5,16);
+    }
+    polygon(c,mauve,[-31,123, 0,93, 31,123]);
+    for (const [radius,fill] of [[14,haze],[10,mauve],[6,haze]]) {
+      c.fillStyle=fill;
+      c.beginPath();
+      c.arc(0,132,radius,0,Math.PI*2);
+      c.fill();
+    }
+  } else {
+    // Fourvière, its metallic tower and the lights of the festival.
+    for(let i=0;i<3;i++) {
+      const f = (clock*.62+i/3)%1;
+      c.globalAlpha = .8*(1-f);
+      for(let j=0;j<20;j++) {
+        const a = j*Math.PI/10;
+        rect(c,[PAPER,PINK,YELLOW][i], (i-1)*112+Math.cos(a)*f*68,
+          48+i*14+Math.sin(a)*f*68+40*f*f, 4, 6);
+      }
+    }
+    c.globalAlpha=1;
+    rect(c,mauve,-41,102,79,115);
+    for (const base of [-44,-24,8,29]) {
+      rect(c,mauve,base,87,12,56);
+      polygon(c,mauve,[base-2,89, base+6,63, base+14,89]);
+      rect(c,'#ffd893',base+4,94,4,8);
+    }
+    polygon(c,mauve,[64,201, 80,99, 84,44, 88,99, 104,201, 89,201, 84,115, 77,201]);
+    rect(c,mauve,73,102,21,4);
+    rect(c,mauve,79,71,10,4);
+  }
+  c.restore();
   for (let x = -(travel * .23 % 361); x < w; x += 361) {
-    for (const [offset, y, width, fill] of [
-      [0, 220, 91, '#ffc1ab'], [91, 188, 74, '#ffcda2'],
-      [165, 211, 109, '#ffb2a1'], [274, 232, 87, '#f2b3ad']
+    for (const [offset,y,width,fill] of [
+      [0,220,91,brick], [91,188,74,stone],
+      [165,211,109,brick], [274,232,87,stone]
     ]) {
       const l = x + offset;
       rect(c, fill, l, y, width+1, 100);
-      polygon(c, '#bc6580', [l-3, y, l+11, y-15, l+width-12, y-15, l+width+3, y]);
-      rect(c, '#bc6580', l+width-22, y-22, 6, 14);
+      polygon(c, tiles, [l-3,y, l+11,y-15, l+width-12,y-15, l+width+3,y]);
+      rect(c, tiles, l+width-22, y-22, 6, 14);
       for (let j = 14; j < width-9; j += 23) {
         for (let k = y+9; k < WIRE; k += 26) {
-          rect(c, '#ae768e', l+j, k, 9, 15);
+          const lit = night > ((j+k)%7+1)/11;
+          rect(c, lit ? '#ffd893' : glass, l+j, k, 9, 15);
           rect(c, fill, l+j+4, k, 1, 15);
         }
       }
@@ -215,7 +318,7 @@ function skyline(c, w, travel) {
   }
 }
 
-function rooftops(c, w, travel, clock, chain) {
+function rooftops(c, w, travel, clock, {chain, streak, shield}) {
   rect(c, INK, 0, WIRE-2, w, 5);
   rect(c, '#f77959', 0, WIRE+3, w, H-WIRE);
   for (let x = -(travel % 40); x < w+40; x += 40) {
@@ -228,6 +331,16 @@ function rooftops(c, w, travel, clock, chain) {
   c.font = '20px Anton, sans-serif';
   c.fillText(['CROIX-ROUSSE', 'LES PENTES', 'VIEUX LYON', 'FOURVIÈRE'][Math.min(3, Math.floor(clock / 11))], 12, 340);
   const level = multiplier(chain);
+  for (let i = 0; i < 3; i++) {
+    const x = w - 166 + i * 22;
+    if (shield || i < streak) star(c, x, 339, 11, shield ? clock * 3 : -.3);
+    else {
+      c.save();
+      c.globalAlpha = .35;
+      star(c, x, 339, 11, -.3);
+      c.restore();
+    }
+  }
   for (let i = 0; i < 4; i++) {
     const x = w - 98 + i * 10;
     polygon(c, (chain % 4 > i || level === 4) ? YELLOW : '#746a66',
@@ -294,6 +407,27 @@ function puppet(c, x, p, clock, index, sprites) {
   const bounce = p.jumps || p.duck ? 0 : 4 * Math.abs(stride);
   c.save();
   c.translate(x, WIRE - p.height - bounce);
+  if (p.shield) {
+    const y = p.duck ? -19 : -40;
+    const r = (p.duck ? 33 : 45) + 2 * Math.sin(clock*10);
+    c.beginPath();
+    c.arc(0, y, r, 0, Math.PI*2);
+    c.fillStyle = '#ffda3240';
+    c.fill();
+    c.lineWidth = 6;
+    c.strokeStyle = INK;
+    c.stroke();
+    c.lineWidth = 3;
+    c.strokeStyle = YELLOW;
+    c.stroke();
+    star(c, Math.sin(clock*4)*r, y + Math.cos(clock*4)*r, 9, clock);
+  }
+  if (p.chain >= 4) {
+    for (let n = 0; n < multiplier(p.chain); n++) {
+      const t = (clock*4 + n*.23) % 1;
+      rect(c, (n%2 ? YELLOW : PAPER), -28-t*64, -(p.duck ? 6 : 12)*(n+1), 23*(1-t), 3);
+    }
+  }
   c.rotate(-.47 * hit + (p.duck ? .18 : p.jumps ? -p.speed * .00035 : .085 + stride * .045));
   if (p.duck) {
     rect(c, PAPER, -46, -26, 22, 3);
@@ -310,7 +444,7 @@ function particles(c, x, e) {
   const t = e.age / .56;
   c.save();
   c.globalAlpha = Math.min(1, (1 - t) * 3);
-  c.translate(x, WIRE - e.at);
+  c.translate(x, Math.max(86, WIRE - e.at));
   if (e.text) {
     c.rotate(-.09);
     c.translate(-9, -34 - t*40);

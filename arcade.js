@@ -4,15 +4,24 @@ import { create as volley } from './volley.mjs';
 import { create as affiche } from './affiche.mjs';
 import { create as fil } from './fil.mjs';
 
+import { create as avion } from './avion.mjs';
+import { create as flipper } from './flipper.mjs';
+import { orchestra } from './orchestre.mjs';
+import { levels, tour, order, stars } from './tournee.mjs';
+
 const games = [
   { create:micro, name:'Micro panique', tag:'Rythme', color:'#ff5794', tilt:-1.6,
-    labels:['Pif','Paf','Boum'], rules:'Tape chaque son quand il arrive sur la ligne blanche. Vise le centre pour un « pile ! » et enchaîne les notes pour faire monter le combo.' },
+    labels:['Pif','Paf','Boum'], rules:'Tape chaque son quand il arrive sur la ligne blanche. Vise le centre pour un « pile ! » et enchaîne les notes pour faire monter le combo. Les notes dorées valent double !' },
   { create:volley, name:'Pavé volley', tag:'Sport', color:'#ffcf2d', tilt:1,
-    labels:['←','Saut','→'], rules:'Renvoie le pavé en mousse avec la tête. Saute au contact pour smasher et avance vers le micro pour viser loin. Au sol, le point va au camp adverse. Premier à 5 !' },
+    labels:['←','Saut','→'], rules:'Renvoie le pavé en mousse avec la tête. Saute au contact pour smasher et avance vers le micro pour viser loin. Au sommet du saut, c’est le super smash ! Au sol, le point va au camp adverse. Premier à 5 !' },
   { create:affiche, name:'Colle sauvage', tag:'Réflexes', color:'#87a7ff', tilt:-1.2,
-    labels:['●','▲','★'], rules:'Imprime les signes de gauche à droite. En cas d’erreur, reprends au signe marqué. Chaque affiche sans faute augmente le combo jusqu’à ×4. Les dorées valent double !' },
+    labels:['●','▲','★'], rules:'Imprime les signes de gauche à droite. En cas d’erreur, reprends au signe marqué. Chaque affiche sans faute augmente le combo jusqu’à ×4. Les dorées valent double. Sur les affiches miroir, pars de la droite !' },
   { create:fil, name:'Sur le fil', tag:'Course', color:'#49e3b2', tilt:1.55,
-    labels:['Baisser',null,'Sauter'], rules:'Saute les cheminées et maintiens « Baisser » pour glisser sous le linge. Saute deux fois pour les étoiles hautes ou baisse-toi en vol pour piquer vers le fil.' }
+    labels:['Baisser',null,'Sauter'], rules:'Saute les cheminées et maintiens « Baisser » pour glisser sous le linge. Saute deux fois pour les étoiles hautes ou baisse-toi en vol pour piquer vers le fil. Trois étoiles de suite offrent un bouclier.' },
+  { create:avion, name:'Papier volant', tag:'Vol 3D', color:'#ff9026', tilt:-1.3,
+    labels:['←','Vrille','→'], rules:'Vise les anneaux. Un appui change de voie, un appui long va jusqu’au bord. Lance une vrille juste avant un anneau pour doubler tes points ou esquiver une croix rouge.' },
+  { create:flipper, name:'Flip cabaret', tag:'Flipper', color:'#cf93eb', tilt:1.2,
+    labels:['Gauche',null,'Droite'], rules:'Relance la bille avec les deux batteurs. Allume les trois lettres P & P pour décrocher le jackpot ! Une bille perdue casse le combo, la suivante repart toute seule.' }
 ];
 const $ = s => document.querySelector(s);
 const all = s => [...document.querySelectorAll(s)];
@@ -24,30 +33,16 @@ const sheet = $('#sheet'), paper = $('#paper'), stage = $('#stage');
 const bots = ['Marcel','Zaza'];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let duo = false, current, data, state = 'home', game;
-let enabled = get('sound') === '1', audio;
+let enabled = get('sound') !== '0', audio, band, elapsed=0, showtime=null;
 
 function sound(kind) {
-  if (!enabled || !audio) return;
-  const [hz,end,len,volume,wave] = {
-    hit:[260,110,.085,.08,'triangle'],jump:[280,630,.13,.06,'square'],
-    bonus:[660,1320,.21,.08,'triangle'],bad:[130,52,.16,.065,'sawtooth'],
-    good:[480,650,.1,.07,'sine'],kick:[140,42,.16,.19,'sine'],
-    clap:[620,180,.055,.033,'square'],hat:[2400,1600,.032,.018,'square'],
-    pif:[392,392,.16,.1,'triangle'],paf:[494,494,.16,.1,'triangle'],boum:[587,587,.18,.1,'triangle']
-  }[kind] || [420,800,.15,.1,'triangle'];
-  const t = audio.currentTime, osc = audio.createOscillator(), amp = audio.createGain();
-  osc.type = wave;
-  osc.frequency.setValueAtTime(hz,t);
-  osc.frequency.exponentialRampToValueAtTime(end,t+len);
-  amp.gain.setValueAtTime(volume,t);
-  amp.gain.exponentialRampToValueAtTime(.0001,t+len);
-  osc.connect(amp).connect(audio.destination);
-  osc.start(); osc.stop(t+len);
+  if(enabled && band) band.fx(kind);
 }
 function wake() {
   if (!enabled) return;
   try {
     audio ??= new AudioContext();
+    band ??= orchestra(audio);
     audio.resume().catch(()=>{});
   } catch { enabled = false; updateAudio(); }
 }
@@ -62,8 +57,43 @@ function updateAudio() {
 updateAudio();
 for (const b of all('.audio')) b.onclick = () => {
   enabled = !enabled;
-  wake(); updateAudio(); save('sound',Number(enabled)); sound('good');
+  wake();
+  if(!enabled) band?.stop();
+  else if(state==='running') band?.start(current,elapsed);
+  updateAudio(); save('sound',Number(enabled)); sound('good');
 };
+
+const rootPage=document.documentElement;
+const full=()=>document.fullscreenElement || document.webkitFullscreenElement;
+function updateScreen(){
+  all('.full').forEach(b=>{
+    b.innerHTML=icon(full()?'shrink':'expand');
+    b.title=full()?'Quitter le plein écran':'Plein écran';
+    b.setAttribute('aria-label',b.title);
+  });
+}
+let toastTimer;
+function notify(msg){
+  clearTimeout(toastTimer);
+  const el=$('#toast');
+  el.textContent=msg;el.hidden=false;
+  toastTimer=setTimeout(()=>el.hidden=true,4000);
+}
+async function toggleScreen(){
+  try {
+    if(full()) await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    else await (rootPage.requestFullscreen||rootPage.webkitRequestFullscreen).call(rootPage);
+  } catch {
+    notify('Plein écran indisponible ici. Essaie dans ton navigateur ou ajoute l’arcade à l’écran d’accueil.');
+  }
+  updateScreen();
+}
+all('.full').forEach(b=>b.onclick=toggleScreen);
+for(const event of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(event,updateScreen);
+document.addEventListener('keydown',e=>{
+  if(e.code==='KeyF'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!sheet.open)toggleScreen();
+});
+updateScreen();
 
 function selectMode(value) {
   duo = value;
@@ -84,7 +114,7 @@ all('.poster').forEach((el,i) => {
     el.style.setProperty('--rx',(0.5-(e.clientY-rect.y)/rect.height)*9+'deg');
     el.style.setProperty('--ry',((e.clientX-rect.x)/rect.width-.5)*12+'deg');
   };
-  el.onclick = () => { current = i; briefing(); };
+  el.onclick = () => { showtime=null; current = i; briefing(); };
 });
 
 function show(label, title, body, color = 'var(--pink)') {
@@ -96,7 +126,8 @@ function show(label, title, body, color = 'var(--pink)') {
 }
 function close() {
   if (state === 'paused') return resume();
-  if (state === 'result') return home();
+  if (state === 'result' || state==='between') return home();
+  showtime=null;
   sheet.close();
 }
 $('#dismiss').onclick = close;
@@ -143,7 +174,7 @@ function link(url,label) {
 }
 async function panel(key) {
   if (key === 'records') {
-    show('Sur cet appareil','Records',games.map((g,i)=>
+    show('Sur cet appareil','Records','<div class="row"><strong>Grand Cabaret</strong><b>'+escape(get('tour')??'—')+' / 18 ★</b></div>'+games.map((g,i)=>
       `<div class="row"><strong>${g.name}</strong><b>${escape(get('best'+i)??'—')}${i===1?' victoire(s)':' pts'}</b></div>`).join('')+
       '<p>Meilleurs scores en solo et nombre de victoires contre Zaza au volley.</p>','var(--gold)');
     return;
@@ -174,21 +205,41 @@ sprites.src = './assets/sprites-v3.webp';
 const keys = [['Q','S','D'],['←','↓','→']];
 const keyboard = [['KeyA','KeyS','KeyD'],['ArrowLeft','ArrowDown','ArrowRight']];
 let faces = true;
+function ticket(){
+  return '<div class="ticket">'+order.map((id,i)=>{
+    const round=showtime.rounds[i];
+    const label=round?(duo?(round.points[0]?'M':round.points[1]?'Z':'='):round.points[0]+' ★'):(i+1);
+    const cls=round?'done':id===showtime.next?'next':'future';
+    return `<span class="${cls}" title="${games[id].name}"><img alt="${games[id].name}" src="./assets/jeu-${id}.webp">${label}</span>`;
+  }).join('')+'</div>';
+}
+function startTour(){
+  showtime=tour(duo);
+  current=showtime.next;
+  briefing();
+}
+$('#tour').onclick=startTour;
 function briefing() {
   const g = games[current], split = duo && current!==1;
   wake(); sound('hit');
   const controls = keys.slice(0,duo?2:1).map((row,p)=>`
     <div class="guide"><b>${bots[p]}</b>${g.labels.map((label,j)=>label?
       `<span><kbd>${row[j]}</kbd> ${label}</span>`:'').join('')}</div>`).join('');
-  show(duo?'Duo local · '+(split?'Écran partagé':'Terrain commun'):'Solo · '+(current===1?'Contre Zaza':'45 secondes'),g.name,
-    `<p>${g.rules}</p>
+  const mode=duo?'Duo local':'Solo';
+  const label=showtime?`Acte ${showtime.rounds.length+1}/6 · ${mode}`:mode+' · '+(duo?(split?'Écran partagé':'Terrain commun'):(current===1?'Contre Zaza':'45 secondes'));
+  const objective=duo?'Gagne le plus de manches en six jeux. Une égalité ne rapporte aucun point.':'Six jeux, trois étoiles par jeu. Vise les 18 étoiles !';
+  show(label,g.name,
+    `${showtime?ticket()+(showtime.rounds.length===0?'<b>'+objective+'</b>':''):''}
+    <p>${g.rules}</p>
+    ${duo?'':'<div class="goal">★ '+levels[current].join(' &nbsp; ★ ')+' pts</div>'}
     <div class="keys">${controls}</div>
     <p class="hint">Touche les boutons à l’écran ou utilise les touches indiquées.${duo?' Marcel joue à gauche ou en bas.':''}</p>
     ${split?`<label class="face"><input type="checkbox" ${faces?'checked':''}> Face à face en mode portrait</label>`:''}
     <button class="cta" id="start">${icon('play')} Jouer</button>
     <button class="plain" id="switch">Passer ${duo?'en solo':'en duo local'}</button>`,g.color);
   if(split) $('.face input').onchange = e=>faces=e.target.checked;
-  $('#switch').onclick = () => { selectMode(!duo); briefing(); };
+  $('#switch').hidden=!!showtime?.rounds.length;
+  $('#switch').onclick = () => { selectMode(!duo); if(showtime)showtime=tour(duo); briefing(); };
   const startButton = $('#start');
   startButton.onclick = start;
   if (!sprites.complete || !sprites.naturalWidth) {
@@ -299,8 +350,8 @@ function resize() {
     const board = canvas.parentElement;
     const rows = current===1 && duo && tall ? 2 : 1;
     const space = maxH - board.querySelector('.scores').offsetHeight - rows*board.querySelector('.controls').offsetHeight;
-    const h = Math.max(1,Math.floor(Math.min(space,maxW/(current===1?1.08:.87))));
-    const w = Math.floor(Math.min(maxW,h*(current===1?2.36:2.55)));
+    const h = Math.max(1,Math.floor(Math.min(space,maxW/(current===1?1.08:current===5?.72:.87))));
+    const w = Math.floor(Math.min(maxW,h*(current===1?2.36:current===5?1.65:2.55)));
     const dpr = Math.min(2,devicePixelRatio||1,1280/w);
     board.style.width = w+'px';
     canvas.style.width = w+'px'; canvas.style.height = h+'px';
@@ -315,14 +366,21 @@ function draw() {
   });
   game.scores.forEach((n,i)=>{
     const el = $('#score'+i);
-    if(el && el.textContent!==String(n)) el.textContent=n;
+    if(el && el.textContent!==String(n)){
+      el.textContent=n;
+      el.classList.remove('pop');
+      if(!reduced.matches) requestAnimationFrame(()=>el.classList.add('pop'));
+    }
   });
+  const left=current===1 ? Math.max(...game.scores)/5 : game.remaining/45;
+  stage.classList.toggle('expiring',current!==1 && game.remaining<=8);
+  $('.progress').style.setProperty('--left',left.toFixed(3));
   const timer = current===1?'5 pts':Math.ceil(game.remaining)+' s';
   if($('#timer').textContent!==timer) $('#timer').textContent=timer;
 }
 function start() {
-  wake(); reset();
-  game = games[current].create({duo,sprites,sound});
+  wake(); reset(); elapsed=0;
+  game = games[current].create({duo,sprites,sound,prints:all('.print img')});
   sheet.close(); $('#home').hidden = true; stage.hidden = false;
   setup(); countdown(3);
 }
@@ -337,7 +395,7 @@ function loop(t) {
   if(state==='count') {
     delay-=dt;
     if(delay<=0) {
-      $('#count').hidden=true; state='running'; sound('bonus');
+      $('#count').hidden=true; state='running'; if(enabled) band?.start(current,elapsed); sound('bonus');
     } else if (Math.ceil(delay)!==lastCount) {
       lastCount=Math.ceil(delay);
       $('#count').innerHTML='<b>'+lastCount+'</b>'; sound('hit');
@@ -345,8 +403,9 @@ function loop(t) {
   } else if(state==='running') {
     balance+=dt;
     while(balance>=1/120 && !game.done) {
-      frameInput(); game.step(1/120,input); balance-=1/120;
+      frameInput(); game.step(1/120,input); elapsed+=1/120; balance-=1/120;
     }
+    if(enabled) band?.update(elapsed);
     draw();
     if(game.done) return finish();
   }
@@ -356,14 +415,16 @@ function home() {
   cancelAnimationFrame(anim); reset();
   sheet.close(); stage.hidden=true; $('#home').hidden=false;
   state='home'; views=[]; $('#boards').replaceChildren(); game=null;
-  all('.poster')[current].focus({preventScroll:true});
+  band?.stop();
+  (showtime?$('#tour'):all('.poster')[current]).focus({preventScroll:true});
+  showtime=null;
 }
 function resume() {
   sheet.close(); wake(); countdown(2);
 }
 function pause() {
   if(!['count','running'].includes(state)) return;
-  state='paused'; cancelAnimationFrame(anim); reset(); $('#count').hidden=true;
+  band?.stop(); state='paused'; cancelAnimationFrame(anim); reset(); $('#count').hidden=true;
   show(games[current].name,'En pause',
     '<button class="cta" id="resume">Reprendre</button><button class="plain" id="again">Recommencer</button><button class="plain" id="back">Retour aux jeux</button>',games[current].color);
   $('#resume').onclick=resume; $('#again').onclick=start; $('#back').onclick=home;
@@ -380,11 +441,32 @@ function finish() {
   const score = current===1 ? best+Number(a>b) : Math.max(a,best);
   if(!duo) save('best'+current,score);
   const headline=versus?(a===b?'Égalité !':(a>b?'Marcel':'Zaza')+' gagne !'):(a>best?'Record !':'Rideau !');
-  sound(versus && b>a && !duo?'bad':'bonus');
-  show(games[current].name,headline,`
+  band?.stop();
+  sound(versus && b>a && !duo?'bad':'final');
+  if(showtime) showtime.record(current,[a,b]);
+  const final=showtime?.finished;
+  const [m,z]=showtime?.totals||[0,0];
+  const earned=stars(current,a);
+  if(final && !duo)save('tour',Math.max(m,Number(get('tour')||0)));
+  const champion=duo?(m===z?'Ex æquo !':(m>z?'Marcel':'Zaza')+' triomphe !'):(m===18?'Ovations !':'Fin de tournée');
+  const next=showtime && !final;
+  const recap=showtime?ticket()+`<div class="summary">${duo?'Manches · Marcel '+m+' – '+z+' Zaza':'Grand Cabaret · '+m+' / 18 ★'}</div>`:'';
+  const title=final?champion:headline;
+  show(final?'Grand Cabaret · Finale':games[current].name,title,`
+    ${recap}
+    ${final?'<p>Dernier acte · '+games[current].name+'</p>':''}
     <div class="totals">${versus?'Marcel '+a+' · '+b+' Zaza':a+' pts'}</div>
-    ${duo?'':'<p>'+(current===1?'Victoires en solo · '+score:'Record solo · '+score+' pts')+'</p>'}
-    <button class="cta" id="again">Rejouer</button><button class="plain" id="back">Retour aux jeux</button>
-    <button class="plain" id="after">Voir les dates du cabaret ↗</button>`,games[current].color);
-  $('#again').onclick=start; $('#back').onclick=home; $('#after').onclick=()=>{home();panel('dates');};
+    ${duo?'':'<div class="stars">'+('★'.repeat(earned)+'☆'.repeat(3-earned))+'</div><p>'+(current===1?'Victoires en solo · '+score:'Record solo · '+score+' pts')+'</p>'}
+    <button class="cta" id="again">${next?'Suite · '+games[showtime.next].name:final?'Nouvelle tournée':'Rejouer'}</button>
+    <button class="plain" id="back">Retour aux jeux</button>
+    ${next?'':'<button class="plain" id="after">Voir les dates du cabaret ↗</button>'}`,games[current].color);
+  $('#again').onclick=()=>{
+    if(!showtime) return start();
+    state='between';
+    if(final) return startTour();
+    current=showtime.next;
+    briefing();
+  };
+  $('#back').onclick=home;
+  if($('#after'))$('#after').onclick=()=>{home();panel('dates');};
 }

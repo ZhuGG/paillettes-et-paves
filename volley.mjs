@@ -13,7 +13,7 @@ export function create({duo, sprites, sound = () => {}}) {
   const players = [puppet(250), puppet(750)];
   const ball = {};
   const confetti = [], trail = [];
-  let rally = 0, breakTime = 0, winner = -1, flash = 0;
+  let clock = 0, rally = 0, breakTime = 0, winner = -1, flash = 0;
   let aiTarget = 750, thinkTime = 0;
   let backdrop;
   const game = {scores, done: false, step, draw};
@@ -21,7 +21,7 @@ export function create({duo, sprites, sound = () => {}}) {
   function serve(receiver) {
     const pace = [380, 450, 305, 410, 355, 470, 318, 430, 374][scores[0] + scores[1]];
     Object.assign(ball, {x: 500, y: 355, vx: receiver ? pace : -pace,
-      vy: 200, spin: 0, smash: false, last: -1});
+      vy: 200, spin: 0, smash: false, superSmash: false, last: -1});
     players[0] = puppet(250);
     players[1] = puppet(750);
     rally = thinkTime = 0;
@@ -86,6 +86,8 @@ export function create({duo, sprites, sound = () => {}}) {
     // Approach angle and running speed control the length of the return.
     const aim = clamp(dir * (dx / REACH + p.vx / 980), -1, 1);
     const smash = p.y > 55 && p.vy > -280;
+    // A perfectly timed jump catches the brick at the top of the arc.
+    ball.superSmash = smash && Math.abs(p.vy) < 126;
     ball.smash = smash;
     ball.last = side;
     ball.y = Math.max(ball.y, p.y + HEAD + 44);
@@ -93,6 +95,10 @@ export function create({duo, sprites, sound = () => {}}) {
     ball.vx = dir * (smash ? 875 + aim * 185 : 410 + aim * 168 + pace);
     ball.vy = smash ? clamp(360 - (ball.y - 245) * 2.4, 105, 400)
       : Math.min(728, Math.sqrt(2 * GRAVITY * (471 - ball.y)));
+    if (ball.superSmash) {
+      ball.vx *= 1.16;
+      ball.vy *= .79;
+    }
     rally++;
     p.cheer = 0.22;
     flash = smash ? 0.38 : 0.12;
@@ -110,6 +116,7 @@ export function create({duo, sprites, sound = () => {}}) {
 
   function step(dt, inputs = []) {
     if (game.done) return;
+    clock += dt;
     flash = Math.max(0, flash - dt);
     for (let i = confetti.length - 1; i >= 0; i--) {
       const c = confetti[i];
@@ -183,6 +190,22 @@ export function create({duo, sprites, sound = () => {}}) {
     ctx.drawImage(backdrop, 0, 0, w, h);
     ctx.imageSmoothingEnabled = false;
     const celebratingPoint = breakTime > 0 || game.done;
+    ctx.save();
+    ctx.scale(sx,sy);
+    audience(ctx,clock,celebratingPoint ? 1 : Math.min(.8,rally*.09+flash),ball.x);
+    if (!celebratingPoint && ball.vy < 0 && ball.y > 105) {
+      // Mark the point at which the ball reaches standing head height.
+      const t = (ball.vy + Math.sqrt(Math.max(0, ball.vy**2 + 2*GRAVITY*(ball.y-HEAD-REACH))))/GRAVITY;
+      let target = ball.x + ball.vx*t;
+      if (target > 1000-R) target=1000-R-(target-1000+R)*.88;
+      if (target < R) target=R-(target-R)*.88;
+      if (Math.abs(target-500) > 40) {
+        const y = 543 + Math.cos(clock*25)*5;
+        poly(ctx, INK, [target-28,y+14, target,y-11, target+28,y+14]);
+        poly(ctx, GOLD, [target-18,y+10, target,y-6, target+18,y+10]);
+      }
+    }
+    ctx.restore();
     for (let side = 0; side < 2; side++) {
       const p = players[side];
       const celebrating = celebratingPoint && side === winner;
@@ -220,7 +243,7 @@ export function create({duo, sprites, sound = () => {}}) {
         const node = trail[i];
         const radius = (20 - i) * unit;
         ctx.globalAlpha = (20 - i) / 22;
-        ctx.fillStyle = ball.smash ? [PINK, GOLD][i % 2] : PAPER;
+        ctx.fillStyle = ball.superSmash ? [PINK, BLUE, GOLD, PAPER][i % 4] : ball.smash ? [PINK, GOLD][i % 2] : PAPER;
         ctx.fillRect(node.x * sx - radius, elevation(node.y) - radius, radius * 2, radius * 2);
       }
       ctx.globalAlpha = 1;
@@ -228,6 +251,12 @@ export function create({duo, sprites, sound = () => {}}) {
       ctx.translate(x, y);
       ctx.scale(unit, unit);
       if (flash > 0) star(ctx, 0, 0, 42 + flash * 45, 28, ball.smash ? PINK : PAPER);
+      if (ball.superSmash) {
+        ctx.rotate(-clock*5);
+        star(ctx,0,0,58,33,INK);
+        star(ctx,0,0,51,30,GOLD);
+        ctx.rotate(clock*5);
+      }
       ctx.rotate(ball.spin);
       brick(ctx);
       ctx.restore();
@@ -242,7 +271,7 @@ export function create({duo, sprites, sound = () => {}}) {
     }
 
     if (celebratingPoint || ball.smash && flash > 0) {
-      const label = celebratingPoint ? (winner ? 'ZAZA +1' : 'MARCEL +1') : 'SMASH !';
+      const label = celebratingPoint ? (winner ? 'ZAZA +1' : 'MARCEL +1') : ball.superSmash ? 'SUPER SMASH !' : 'SMASH !';
       ctx.translate(celebratingPoint ? w * 0.5 : w * (ball.last ? 0.75 : 0.25), h * 0.23);
       ctx.rotate(-0.075);
       ctx.scale(unit, unit);
@@ -295,6 +324,58 @@ function brick(ctx) {
   for (let i = 0; i < 3; i++) ctx.fillRect(11, 3 + i * 7, 4, 4);
 }
 
+// The audience follows the brick and throws its arms up on big returns.
+function audience(c, clock, excitement, ballX) {
+  for (let side=0;side<2;side++) {
+    const lamp = side ? 810 : 190;
+    const target = 500 + (side ? 1 : -1)*Math.sin(clock*1.7)*230 + (ballX-500)*.23;
+    poly(c, '#fff9e966', [lamp-13,37, lamp+13,37, target+131,514, target-131,514]);
+    poly(c, '#fff9e966', [lamp-7,37, lamp+7,37, target+78,514, target-78,514]);
+  }
+  for (let i=0;i<24;i++) {
+    const x=45+i*39;
+    if (Math.abs(x-500)<34) continue;
+    const wave=Math.sin(clock*8+i*12.7);
+    const y=504 - Math.sin(i*2.7)*9 - (12+wave*11)*excitement;
+    const color=i%3===0 ? '#59314f' : i%2 ? '#74415d' : '#834366';
+    if (i%3===1 || excitement>.55) {
+      const handY=y-14-excitement*(23+wave*16);
+      const handX=x+(i%2 ? -1 : 1)*(32+wave*8);
+      poly(c,color,[x-9,y+8, handX-5,handY, handX+5,handY, x+9,y+8]);
+      c.fillStyle=color;
+      c.beginPath();
+      c.arc(handX,handY,8,0,Math.PI*2);
+      c.fill();
+    }
+    c.fillStyle=color;
+    c.fillRect(x-19,y,38,519-y);
+    c.beginPath();
+    c.arc(x,y,23+i%4,Math.PI,Math.PI*2);
+    c.fill();
+    const look = Math.sign(ballX-x)*5;
+    c.fillStyle='#ffae95';
+    c.fillRect(x+look-9,y-12,4,6);
+    c.fillRect(x+look+5,y-12,4,6);
+  }
+  // Footlights chase the ball faster as the rally grows.
+  c.fillStyle=INK;
+  c.fillRect(0,564,1000,16);
+  for (let i=0;i<25;i++) {
+    const x=i*40+20;
+    c.fillStyle=Math.abs(x-ballX)<88 || (i+Math.floor(clock*8))%4===0 ? GOLD : '#784c45';
+    c.fillRect(x-10,568,20,7);
+  }
+  // The net is a microphone stand in the very middle of the stage.
+  c.fillStyle = INK;
+  c.fillRect(488, 320, 24, 208);
+  poly(c, INK, [451,525, 472,502, 528,502, 549,525]);
+  c.fillRect(479, 305, 42, 44);
+  c.fillStyle = PAPER;
+  c.fillRect(495, 350, 4, 150);
+  c.fillStyle = GOLD;
+  for (let i = 0; i < 4; i++) c.fillRect(485, 311 + i * 9, 30, 4);
+}
+
 function stage(c) {
   c.fillStyle = '#fbe5ca';
   c.fillRect(0, 0, 1000, 580);
@@ -309,7 +390,6 @@ function stage(c) {
   for (let side = 0; side < 2; side++) {
     c.save();
     if (side) { c.translate(1000, 0); c.scale(-1, 1); }
-    poly(c, '#fff9e99e', [135,3, 188,3, 654,520, 322,520]);
     // Crooked tiled roofs and chimneys.
     for (let i = 0; i < 8; i++) {
       const x = i * 66;
@@ -340,13 +420,6 @@ function stage(c) {
     poly(c, PAPER, [x,y-size, x+4,y-4, x+size,y, x+4,y+4, x,y+size, x-4,y+4, x-size,y, x-4,y-4]);
   }
 
-  // The wings are paper cut-outs in front of an applauding audience.
-  c.fillStyle = '#834366';
-  for (let i = 0; i < 27; i++) {
-    c.beginPath();
-    c.arc(i*40, 510 + Math.cos(i * 2.4) * 8, 24 + i % 7, 0, Math.PI * 2);
-    c.fill();
-  }
   c.fillStyle = INK;
   c.fillRect(0, 519, 1000, 61);
   for (let side = 0; side < 2; side++) {
@@ -357,13 +430,4 @@ function stage(c) {
       poly(c, '#16151433', [x,568, x+25,530, x+42,530, x+17,568]);
     }
   }
-  // The net is a microphone stand in the very middle of the stage.
-  c.fillStyle = INK;
-  c.fillRect(488, 320, 24, 208);
-  poly(c, INK, [451,525, 472,502, 528,502, 549,525]);
-  c.fillRect(479, 305, 42, 44);
-  c.fillStyle = PAPER;
-  c.fillRect(495, 350, 4, 150);
-  c.fillStyle = GOLD;
-  for (let i = 0; i < 4; i++) c.fillRect(485, 311 + i * 9, 30, 4);
 }

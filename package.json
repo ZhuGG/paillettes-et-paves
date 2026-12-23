@@ -1,13 +1,13 @@
 {
   "name": "pp-arcade",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "L’arcade de Paillettes & Pavés",
   "engines": { "node": ">=24 <25" },
   "scripts": {
-    "test": "node --test --test-isolation=none agenda.test.mjs affiche.test.mjs fil.test.mjs micro.test.mjs volley.test.mjs",
-    "check": "node --check arcade.js && node --check micro.mjs && node --check affiche.mjs && node --check volley.mjs && node --check fil.mjs && node --check agenda.mjs && node --check build.mjs",
+    "test": "node --test --test-isolation=none agenda.test.mjs affiche.test.mjs fil.test.mjs micro.test.mjs volley.test.mjs avion.test.mjs flipper.test.mjs tournee.test.mjs",
+    "check": "node --check arcade.js && node --check avion.mjs && node --check flipper.mjs && node --check tournee.mjs && node --check orchestre.mjs && node --check micro.mjs && node --check affiche.mjs && node --check volley.mjs && node --check fil.mjs && node --check agenda.mjs && node --check build.mjs",
     "build": "node build.mjs",
     "start": "python3 -m http.server 4185 --bind 127.0.0.1 --directory dist"
   }

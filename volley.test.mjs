@@ -57,3 +57,16 @@ test('The fifth point ends a local match and later inputs cannot change it', () 
   assert.deepEqual(game.scores, result);
   assert.equal(sounds.length, count);
 });
+
+test('Un smash au sommet du saut arrive avant un smash en montée',()=>{
+  const peak=court(), rising=court();
+  for(let i=0;i<156;i++){
+    peak.play(1,[false,i===18],[true]);
+    rising.play(1,[false,i===36],[true]);
+  }
+  assert.ok(peak.sounds.includes('bonus') && rising.sounds.includes('bonus'));
+  assert.deepEqual(peak.game.scores,[1,0]);
+  assert.deepEqual(rising.game.scores,[0,0]);
+  rising.play(15,[],[true]);
+  assert.deepEqual(rising.game.scores,[1,0]);
+});
