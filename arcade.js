@@ -233,7 +233,7 @@ function briefing() {
     <p>${g.rules}</p>
     ${duo?'':'<div class="goal">★ '+levels[current].join(' &nbsp; ★ ')+' pts</div>'}
     <div class="keys">${controls}</div>
-    <p class="hint">Touche les boutons à l’écran ou utilise les touches indiquées.${duo?' Marcel joue à gauche ou en bas.':''}</p>
+    <p class="hint">Touche les boutons à l’écran<span class="keyboard-tip"> ou utilise les touches indiquées</span>.${duo?' Marcel joue à gauche ou en bas.':''}</p>
     ${split?`<label class="face"><input type="checkbox" ${faces?'checked':''}> Face à face en mode portrait</label>`:''}
     <button class="cta" id="start">${icon('play')} Jouer</button>
     <button class="plain" id="switch">Passer ${duo?'en solo':'en duo local'}</button>`,g.color);
