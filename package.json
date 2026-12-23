@@ -1,20 +1,14 @@
 {
-  "name": "pp-ca-va-deborder",
-  "version": "1.1.0",
+  "name": "pp-arcade",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Course de karts promotionnelle Paillettes & Pavés",
-  "engines": {
-    "node": ">=24 <25"
-  },
+  "description": "L’arcade de Paillettes & Pavés",
+  "engines": { "node": ">=24 <25" },
   "scripts": {
-    "test": "node kart.test.mjs && node agenda.test.mjs",
-    "check": "node --check kart-core.mjs && node --check kart-scene.mjs && node --check kart-ui.js && node --check agenda.mjs && node --check build.mjs && node --check kart-driver.mjs && node --check kart-input.mjs",
+    "test": "node --test --test-isolation=none agenda.test.mjs affiche.test.mjs fil.test.mjs micro.test.mjs volley.test.mjs",
+    "check": "node --check arcade.js && node --check micro.mjs && node --check affiche.mjs && node --check volley.mjs && node --check fil.mjs && node --check agenda.mjs && node --check build.mjs",
     "build": "node build.mjs",
     "start": "python3 -m http.server 4185 --bind 127.0.0.1 --directory dist"
-  },
-  "devDependencies": {
-    "esbuild": "0.28.2",
-    "three": "0.187.0"
   }
 }

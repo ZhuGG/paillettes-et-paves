@@ -1,36 +1,32 @@
-# Ça va rouler ! — Paillettes & Pavés
+# L’Arcade — Paillettes & Pavés
 
-Première version jouable de la refonte kart, 18 novembre 2026. Une seule course de quartier en 3D avec Marcel ou Zaza, cinq adversaires, trois tours, dérapages, relances, bandes d’accélération et deux bonus. L’accueil et l’arrivée présentent les prochaines dates et l’adhésion HelloAsso.
+[Jouer sur GitHub Pages](https://zhugg.github.io/paillettes-et-paves/)
 
-## Jouer
+Quatre jeux avec Marcel et Zaza. Choisir Solo ou Duo local, puis une affiche. En portrait, les duels chronométrés se jouent face à face par défaut. Décocher cette option pour orienter les deux zones dans le même sens. Tourner l’appareil pour jouer côte à côte. Le volley se joue sur un seul terrain.
 
-L’accélération est automatique. Dans la zone de direction en bas à gauche : toucher sa moitié gauche pour aller à gauche, sa moitié droite pour aller à droite. Le centre est neutre, relâcher recentre la commande. Maintenir le bouton DÉRAPAGE en tournant, puis le relâcher pour obtenir une relance. Les boîtes jaunes donnent une poussée ou des paillettes qui ralentissent les concurrents proches devant soi. Toucher le bouton bonus pour l’utiliser. Sortir sur les bas-côtés ralentit le kart.
+| Jeu | But | Commandes de gauche à droite |
+| --- | --- | --- |
+| Micro panique | Suivre les 45 secondes de la partition à 120 BPM | Pif, Paf, Boum |
+| Pavé volley | Marquer cinq points contre Zaza ou un proche | Gauche, saut, droite |
+| Colle sauvage | Imprimer le plus d’affiches en 45 secondes | Rond, triangle, étoile |
+| Sur le fil | Traverser les toits de Lyon en 45 secondes | Baisser, sauter |
 
-Clavier : flèches gauche/droite ou Q/D (A/D également), Espace pour déraper, Entrée/B pour le bonus, P/Échap pour la pause. Le changement d’onglet met la course en pause. Reprendre demande une action explicite. Son désactivé au premier lancement ; la préférence et le meilleur temps sont conservés localement.
+Au clavier, Marcel utilise Q/S/D (A/S/D sur QWERTY) et Zaza les flèches gauche/bas/droite. Sur le fil utilise les deux touches extérieures. Les flèches fonctionnent aussi en solo. P ou Échap met en pause, tout comme la perte de focus. Les effets Web Audio sont désactivés au premier lancement. Les records solo et le choix du son sont enregistrés dans le navigateur quand le stockage est disponible.
 
 ## Développement
 
-Node.js 24. `npm ci`, `npm run check`, `npm test`, `npm run build`, puis `npm start`. L’export statique est dans `dist/`, le serveur local à `http://127.0.0.1:4185/`. Les chemins relatifs conviennent au sous-dossier GitHub Pages. Le workflow existant publie `main` sur https://zhugg.github.io/paillettes-et-paves/.
+Node.js 24, sans dépendance d’exécution. Lancer `npm ci`, `npm run check`, `npm test`, `npm run build` puis `npm start`. Ouvrir http://127.0.0.1:4185/. L’export statique dans `dist/` est recréé par le build. Le workflow Pages publie cet export après les contrôles sur chaque push vers `main`.
 
-- `kart-core.mjs` : circuit fermé, conduite, dérapage, relances, adversaires, bonus et classement ; indépendant du rendu.
-- `kart-scene.mjs` : scène Three.js, caméra derrière le kart, quartier, piste, signalétique et concurrents. Le build produit `3d/kart.js` avec Three.js 0.187.0, sans CDN.
-- `kart-ui.js`, `kart.css`, `index.html` : accueil, tactile, clavier, pause, résultat et promotion.
-- `agenda.json` et `agenda.mjs` : données éditoriales reprises, filtrage des brouillons et dates expirées à Paris. Les horaires manquants ne sont pas inventés.
+- `arcade.js` gère l’accueil, les feuillets, le son, les entrées multipoints, le clavier et la boucle de simulation à pas fixe.
+- `micro.mjs`, `volley.mjs`, `affiche.mjs` et `fil.mjs` contiennent les simulations et le rendu Canvas 2D.
+- `build.mjs` copie une liste explicite de fichiers et contrôle le poids de l’export. Le kart a été retiré. Les anciens prototypes et leur musique ne sont pas distribués.
 
-WebGL 2 est nécessaire. Sans contexte graphique ou en cas de perte du contexte, un écran explique comment réessayer et laisse accès aux dates. Aucun moteur 2D de substitution pour cette refonte. Ombres peintes, décor en instances, anticrénelage désactivé, résolution GPU plafonnée et rendu pixelisé. Les effets décoratifs sont réduits selon la préférence système. Audio avec `preload="none"`, chargé seulement si le son est activé pendant une course.
+## Agenda et journal
 
-## Validation et limites
+`agenda.json` est une copie éditoriale. Pour la rafraîchir sur le poste contenant le site de la compagnie, lancer `node sync-site.mjs` depuis ce dossier. Le script lit `../../site/content/data/agenda.json` et `../../site/content/journal/`. Il conserve les liens de la compagnie. Pour une nouvelle photo, copier le WebP publié depuis `../../site/public/images/` dans `assets/` avec le même nom. Vérifier les changements, les tests et l’export puis publier le commit. Les mises à jour du site ne déclenchent pas de synchronisation distante.
 
-Tests du circuit fermé, décompte, annulation des entrées, conduite et relance, inventaire, tours, stabilité à 60/120 Hz et remise à zéro ; tests d’agenda conservés. Contrôle de syntaxe et export statique. Les essais visuels, le confort tactile sur appareil réel et l’équilibrage du pilotage sont laissés au propriétaire à sa demande. Cette première version ne prétend pas à la finition d’un jeu commercial.
+Les brouillons sont exclus à l’import et à l’export. Ne jamais déposer de contenu privé dans le dépôt. Le navigateur écarte les dates passées en heure de Paris. L’acte en attente n’a pas de date inventée.
 
-## Ressources et versions précédentes
+## Crédits
 
-Palette officielle : rose `#f62ca5`, jaune `#f4ff40`, noir `#161616`, papier `#fffefa`. Logo, Aileron et sprites P&P réutilisés. Le décor et les karts sont construits en géométrie originale ; aucun élément de Mario Kart n’est repris. Les sprites ont été créés pour le prototype précédent à partir des références de la compagnie. Les visuels P&P ne sont pas placés sous licence libre.
-
-La musique provient de `ZhuGG/ClumsyPP`, à la demande du propriétaire ; sa provenance est conservée dans `audio/README.md`. Aileron et Three.js gardent leurs licences propres.
-
-Les anciens jeux restent dans l’historique Git ; leurs sources historiques ne font pas partie de l’export. Le brouillon non publié « Service minimum » a été sauvegardé à côté du dépôt dans `../archives-prototypes/avant-kart-2026-11-18/`. Le dossier local de l’ancien site reste conservé séparément dans `../../site/`.
-
-### Mise à jour 1.1.0
-
-Commande tactile absolue, indépendante du point de contact initial, avec la même convention gauche/droite que le clavier. Atlas pixel art spécifique à la course : dos, trois quarts arrière gauche/droite et face ; la vue est choisie selon la position de la caméra par rapport au kart. Les panneaux du circuit affichent jusqu’à six dates à venir, lieu et ville, issus de l’agenda filtré. Les anciens sprites et le castelet ne sont plus expédiés dans l’export. Source et prompt de génération : `docs/art/DRIVERS-KART-V2.md`. Les tests sur téléphone restent à effectuer par le propriétaire.
+Logo, photos, personnages et textes de Paillettes & Pavés / La Compagnie Monstre. Les quatre affiches sont des illustrations générées avec ImageGen à partir des sprites de Marcel et Zaza du projet, en style sérigraphie. Leurs couleurs, la mise en page, les effets et la partition sont intégrés localement. Les visuels du projet ne sont pas fournis sous licence libre. Les licences d’Aileron et d’Anton accompagnent les polices dans `assets/`.

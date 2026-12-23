@@ -1,10 +1,73 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#161616"><meta name="description" content="Paillettes & Pavés : une course de quartier en karts bricolés. Marcel, Zaza et les prochaines dates du cabaret."><title>Ça va rouler ! — Paillettes & Pavés</title><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./kart.css?v=1.1.0"><script type="module" src="./kart-ui.js?v=1.1.0"></script></head><body>
-<main id="app" data-state="home"><canvas id="race" aria-label="Course de karts Paillettes et Pavés en 3D"></canvas><div class="grain" aria-hidden="true"></div>
-<header class="topbar"><a class="brand" href="./" aria-label="Accueil Paillettes et Pavés"><img src="./assets/logo.webp" alt="Paillettes & Pavés" width="150" height="50"></a><div class="tools"><button id="dates">DATES ↗</button><button id="sound" aria-pressed="false" aria-label="Activer le son">SON OFF</button><button id="pause" hidden aria-label="Mettre en pause">Ⅱ</button></div></header>
-<section id="home" class="home"><div class="headline"><span class="edition">COURSE DE QUARTIER · 3 TOURS · 6 KARTS</span><h1>ÇA VA<br><em>ROULER !</em></h1><p>Marcel. Zaza. Le quartier.<br>Et quelques dérapages.</p></div><div class="home-card"><div class="pilot-choices" aria-label="Choisir son pilote"><button class="pilot active" data-pilot="0" aria-pressed="true"><span class="portrait marcel" aria-hidden="true"></span><span>MARCEL<small>À fond sur les pavés.</small></span><b>✓</b></button><button class="pilot" data-pilot="1" aria-pressed="false"><span class="portrait zaza" aria-hidden="true"></span><span>ZAZA<small>Virages serrés.</small></span><b>✓</b></button></div><button id="start" class="primary" disabled>CHARGEMENT DU CIRCUIT…</button><p class="instructions">Ça accélère tout seul. Touche à gauche ou à droite.<br>Maintiens DÉRAPAGE, puis relâche pour repartir plus vite.</p><button id="next-home" class="next-ticket"><span>PROCHAIN P&P</span><strong id="next-date">Les dates se chargent…</strong><small id="next-place"></small><b>↗</b></button><p class="signature">Cabaret marionnettique d’agitation politique<br>et d’éducation populaire.</p></div></section>
-<section id="hud" class="hud" hidden aria-label="Course"><div class="race-stats"><div class="position"><b id="rank">6</b><span>/ 6</span></div><div class="lap">TOUR <b id="lap">1 / 3</b><span id="race-time">00:00.00</span></div></div><canvas id="minimap" width="126" height="126" aria-label="Plan du circuit"></canvas><div id="countdown" class="countdown" aria-live="assertive"></div><p id="toast" class="toast" role="status"></p><div class="drift-meter"><span>RELANCE</span><i><b id="drift-fill"></b></i></div><div class="speed"><b id="speed">0</b><span>KM/H</span></div><div id="steering" class="steering" aria-label="Moitié gauche pour aller à gauche, moitié droite pour aller à droite" role="group"><span id="steer-guide">← GAUCHE · DROITE →</span><div id="steer-knob" aria-hidden="true">↔</div></div><div class="actions"><button id="bonus" disabled><span id="bonus-icon">✳</span><small id="bonus-label">BONUS</small></button><button id="drift">DÉRAPAGE<small>MAINTIENS</small></button></div></section>
-<section id="pause-panel" class="overlay" hidden><div class="sheet"><span class="eyebrow">ÇA VA ROULER !</span><h2>PAUSE.</h2><p>Le quartier peut attendre.</p><button id="resume" class="primary">REPRENDRE ↗</button><button id="restart" class="secondary">RECOMMENCER</button><button id="quit" class="text-button">RETOUR À L’ACCUEIL</button></div></section>
-<section id="results" class="overlay" hidden><div class="sheet result-sheet"><span class="eyebrow">DRAPEAU À DAMIER</span><h2 id="finish-title">ARRIVÉE !</h2><div class="finish-stats"><strong id="finish-rank">1<small>/ 6</small></strong><div><span id="finish-time"></span><small id="record"></small></div></div><p id="lap-times"></p><button id="again" class="primary">REPRENDRE LE DÉPART ↗</button><button id="next-result" class="next-ticket"><span>ON SE RETROUVE AU CABARET ?</span><strong id="result-date"></strong><small id="result-place"></small><b>↗</b></button><a id="helloasso" class="secondary" target="_blank" rel="noopener noreferrer" hidden>ADHÉRER SUR HELLOASSO ↗</a><div class="result-links"><button id="share" class="text-button">PARTAGER ↗</button><button id="change" class="text-button">CHANGER DE PILOTE</button></div><p id="share-status" role="status"></p></div></section>
-<dialog id="agenda" aria-labelledby="agenda-title"><div class="dialog-top"><span>P&P · LES RENDEZ-VOUS</span><button id="close-dates" aria-label="Fermer les dates">✕</button></div><div class="agenda-body"><h2 id="agenda-title">HORS<br>CIRCUIT.</h2><p>Marionnettes, musique et invité·es pour rire et débattre de l’actualité.</p><div id="events"></div><a id="agenda-helloasso" class="secondary" target="_blank" rel="noopener noreferrer" hidden>ADHÉRER SUR HELLOASSO ↗</a></div></dialog>
-<div id="error" class="overlay" hidden><div class="sheet"><h2>LE CIRCUIT<br>N’A PAS CHARGÉ.</h2><p id="error-detail">Ce jeu utilise WebGL 2. Essaie un navigateur avec l’accélération graphique activée.</p><button id="retry" class="primary">RÉESSAYER ↗</button><button id="error-dates" class="secondary">CONSULTER LES DATES</button></div></div><div class="sr-only" id="live" aria-live="polite"></div>
-<audio id="music" src="./audio/clumsy-theme.mp3" preload="none" loop playsinline></audio></main></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#faf5e8">
+  <meta name="description" content="Quatre jeux avec Marcel et Zaza, en solo ou à deux sur le même écran. Les dates et les actus du cabaret Paillettes & Pavés.">
+  <title>L’Arcade — Paillettes & Pavés</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="preload" href="./assets/anton-0.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./arcade.css">
+  <script type="module" src="./arcade.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 3.8Q6 2 7.6 3l14 8q1.6 1 0 2l-14 8Q6 22 6 20Z"/></symbol>
+  <symbol id="cup" viewBox="0 0 24 24"><path d="M6 3h12v5c0 11-12 11-12 0ZM6 5H2c0 5 1 7 5 7m11-7h4c0 5-1 7-5 7m-5 4v5m-5 0h10"/></symbol>
+  <symbol id="pad" viewBox="0 0 24 24"><path d="M8 5h8q4 0 5 5l1 6q.4 6-6 0H8q-6.4 6-6 0l1-6q1-5 5-5Z"/><path d="M6 10.5h4M8 8.5v4m7-1h.1m2.4-2.1h.1"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3.5h2"/></symbol>
+  <symbol id="news" viewBox="0 0 24 24"><path d="M3 18V4h15v14q0 4 4 1V8m-19 10q0 2 2 2h15M7 8h7M7 12h7M7 16h4"/></symbol>
+  <symbol id="one" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21q0-8 8-8t8 8Z"/></symbol>
+  <symbol id="two" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.6"/><path d="M2 20q0-7 7-7t7 7ZM16 4q6 3 0 6m2 4q4 1 4 6h-3"/></symbol>
+  <symbol id="on" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q6 7 0 14"/></symbol>
+  <symbol id="off" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 1 5 5m0-5-5 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
+<div id="home">
+  <header><div class="wrap bar">
+    <a class="brand" href="./" aria-label="Paillettes et Pavés, accueil"><img src="./assets/logo.webp" alt="Paillettes & Pavés"></a>
+    <nav>
+      <a href="./" aria-current="page"><svg><use href="#pad"/></svg>Arcade</a>
+      <button data-panel="dates"><svg><use href="#calendar"/></svg>Agenda</button>
+      <button data-panel="actus"><svg><use href="#news"/></svg>Actus</button>
+    </nav>
+    <div class="tools">
+      <button class="round audio" aria-label="Activer le son"><svg><use href="#off"/></svg></button>
+      <button class="records" data-panel="records" aria-label="Records"><svg><use href="#cup"/></svg><span>Records</span></button>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <div class="lead">
+      <h1>À toi de <em>jouer !<svg viewBox="0 0 95 92" aria-hidden="true"><path fill="currentColor" d="M3 55 21 3 34 8 9 57ZM19 64 68 20 77 32 22 69ZM29 78 87 69 88 82 29 84Z"/></svg></em></h1>
+      <div class="mode" role="group" aria-label="Nombre de joueurs">
+        <button data-duo="0" aria-pressed="true"><svg><use href="#one"/></svg>Solo</button>
+        <button data-duo="1" aria-pressed="false"><svg><use href="#two"/></svg>Duo local</button>
+      </div>
+    </div>
+    <section id="games" aria-label="Choisir un jeu"></section>
+    <noscript>Active JavaScript pour jouer et afficher les rendez-vous.</noscript>
+    <aside id="live" aria-label="Le cabaret">
+      <button data-panel="dates"><span class="date-block" id="date-block">P&P</span><span class="info"><small>Prochaine date</small><strong id="venue">Agenda du cabaret</strong><span id="event"></span></span><svg><use href="#arrow"/></svg></button>
+      <button data-panel="actus"><img src="./assets/cabaret.webp" alt=""><span class="info"><small>À la une</small><strong id="article">Les actus du cabaret</strong><span id="category"></span></span><svg><use href="#arrow"/></svg></button>
+    </aside>
+  </main>
+</div>
+<section id="stage" hidden aria-label="En jeu">
+  <div class="hud">
+    <button class="round audio" aria-label="Activer le son"><svg><use href="#off"/></svg></button>
+    <strong id="hud-title"></strong><b id="timer"></b>
+    <button class="round" id="pause-game" aria-label="Pause"><svg><use href="#pause"/></svg></button>
+  </div>
+  <div id="boards"></div>
+  <div id="count" hidden role="status"></div>
+</section>
+<dialog id="sheet" aria-labelledby="heading">
+  <button id="dismiss" class="round" aria-label="Fermer"><svg><use href="#close"/></svg></button>
+  <div id="paper"></div>
+</dialog>
+</body>
+</html>
